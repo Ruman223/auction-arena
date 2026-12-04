@@ -8,14 +8,15 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract game project
+      - name: Extract project
         run: unzip -o auction-arena-build-ready.zip 'games/*' -d .
 
-      - name: Set up Node
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,7 +35,22 @@ jobs:
         working-directory: games/frontend
         run: npm run build
 
-      - name: Add Android
+      - name: Replace TypeScript Capacitor config
+        working-directory: games/frontend
+        run: |
+          rm -f capacitor.config.ts
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.auctionarena.app",
+            "appName": "Auction Arena",
+            "webDir": "dist",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+
+      - name: Add Android platform
         working-directory: games/frontend
         run: npx cap add android
 
@@ -44,7 +60,9 @@ jobs:
 
       - name: Build APK
         working-directory: games/frontend/android
-        run: ./gradlew assembleDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
